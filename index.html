@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JClaw Kanban 🦞</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #8892b0;
+            font-size: 0.9rem;
+        }
+
+        .board {
+            display: flex;
+            gap: 20px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+        }
+
+        .column {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            min-width: 300px;
+            max-width: 300px;
+            padding: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid;
+        }
+
+        .column:nth-child(1) .column-header { border-color: #e74c3c; }
+        .column:nth-child(2) .column-header { border-color: #f39c12; }
+        .column:nth-child(3) .column-header { border-color: #3498db; }
+        .column:nth-child(4) .column-header { border-color: #2ecc71; }
+
+        .column-title {
+            color: #fff;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .task-count {
+            background: rgba(255, 255, 255, 0.1);
+            color: #8892b0;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+        }
+
+        .tasks {
+            min-height: 200px;
+        }
+
+        .task {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: grab;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+        }
+
+        .task:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .task.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+
+        .task-title {
+            color: #fff;
+            font-size: 0.95rem;
+            margin-bottom: 8px;
+        }
+
+        .task-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .task-date {
+            color: #8892b0;
+            font-size: 0.75rem;
+        }
+
+        .task-delete {
+            background: none;
+            border: none;
+            color: #e74c3c;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s;
+            font-size: 1rem;
+        }
+
+        .task:hover .task-delete {
+            opacity: 1;
+        }
+
+        .add-task {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: #8892b0;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .add-task:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .add-form {
+            display: none;
+        }
+
+        .add-form.active {
+            display: block;
+        }
+
+        .add-form input {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+        }
+
+        .add-form input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .add-form-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .add-form-buttons button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .btn-save {
+            background: #3498db;
+            color: #fff;
+        }
+
+        .btn-cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: #8892b0;
+        }
+
+        .drop-indicator {
+            background: rgba(52, 152, 219, 0.3);
+            border: 2px dashed #3498db;
+            border-radius: 8px;
+            height: 60px;
+            margin-bottom: 10px;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #8892b0;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🦞 JClaw Kanban</h1>
+        <p class="subtitle">Sleep taken tussen kolommen • Data wordt lokaal opgeslagen</p>
+    </header>
+
+    <div class="board">
+        <div class="column" data-status="backlog">
+            <div class="column-header">
+                <span class="column-title">📋 Backlog</span>
+                <span class="task-count">0</span>
+            </div>
+            <div class="tasks"></div>
+            <button class="add-task">+ Taak toevoegen</button>
+            <div class="add-form">
+                <input type="text" placeholder="Wat moet er gebeuren?" />
+                <div class="add-form-buttons">
+                    <button class="btn-save">Toevoegen</button>
+                    <button class="btn-cancel">Annuleren</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="column" data-status="todo">
+            <div class="column-header">
+                <span class="column-title">📌 To Do</span>
+                <span class="task-count">0</span>
+            </div>
+            <div class="tasks"></div>
+            <button class="add-task">+ Taak toevoegen</button>
+            <div class="add-form">
+                <input type="text" placeholder="Wat moet er gebeuren?" />
+                <div class="add-form-buttons">
+                    <button class="btn-save">Toevoegen</button>
+                    <button class="btn-cancel">Annuleren</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="column" data-status="doing">
+            <div class="column-header">
+                <span class="column-title">🔧 Bezig</span>
+                <span class="task-count">0</span>
+            </div>
+            <div class="tasks"></div>
+            <button class="add-task">+ Taak toevoegen</button>
+            <div class="add-form">
+                <input type="text" placeholder="Wat moet er gebeuren?" />
+                <div class="add-form-buttons">
+                    <button class="btn-save">Toevoegen</button>
+                    <button class="btn-cancel">Annuleren</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="column" data-status="done">
+            <div class="column-header">
+                <span class="column-title">✅ Klaar</span>
+                <span class="task-count">0</span>
+            </div>
+            <div class="tasks"></div>
+            <button class="add-task">+ Taak toevoegen</button>
+            <div class="add-form">
+                <input type="text" placeholder="Wat moet er gebeuren?" />
+                <div class="add-form-buttons">
+                    <button class="btn-save">Toevoegen</button>
+                    <button class="btn-cancel">Annuleren</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        JClaw Kanban • Data opgeslagen in je browser
+    </footer>
+
+    <script>
+        // Load tasks from localStorage
+        let tasks = JSON.parse(localStorage.getItem('jclaw-kanban') || '[]');
+
+        function saveTasks() {
+            localStorage.setItem('jclaw-kanban', JSON.stringify(tasks));
+        }
+
+        function createTaskElement(task) {
+            const div = document.createElement('div');
+            div.className = 'task';
+            div.draggable = true;
+            div.dataset.id = task.id;
+            
+            const date = new Date(task.created).toLocaleDateString('nl-NL', {
+                day: 'numeric',
+                month: 'short'
+            });
+
+            div.innerHTML = `
+                <div class="task-title">${escapeHtml(task.title)}</div>
+                <div class="task-meta">
+                    <span class="task-date">${date}</span>
+                    <button class="task-delete" title="Verwijderen">🗑️</button>
+                </div>
+            `;
+
+            div.querySelector('.task-delete').addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (confirm('Taak verwijderen?')) {
+                    tasks = tasks.filter(t => t.id !== task.id);
+                    saveTasks();
+                    renderTasks();
+                }
+            });
+
+            // Drag events
+            div.addEventListener('dragstart', (e) => {
+                div.classList.add('dragging');
+                e.dataTransfer.setData('text/plain', task.id);
+            });
+
+            div.addEventListener('dragend', () => {
+                div.classList.remove('dragging');
+                document.querySelectorAll('.drop-indicator').forEach(el => el.remove());
+            });
+
+            return div;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderTasks() {
+            document.querySelectorAll('.column').forEach(column => {
+                const status = column.dataset.status;
+                const container = column.querySelector('.tasks');
+                const count = column.querySelector('.task-count');
+                
+                container.innerHTML = '';
+                const columnTasks = tasks.filter(t => t.status === status);
+                
+                columnTasks.forEach(task => {
+                    container.appendChild(createTaskElement(task));
+                });
+                
+                count.textContent = columnTasks.length;
+            });
+        }
+
+        // Drag and drop
+        document.querySelectorAll('.tasks').forEach(container => {
+            container.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                const dragging = document.querySelector('.dragging');
+                if (!dragging) return;
+
+                const afterElement = getDragAfterElement(container, e.clientY);
+                if (afterElement) {
+                    container.insertBefore(dragging, afterElement);
+                } else {
+                    container.appendChild(dragging);
+                }
+            });
+
+            container.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const taskId = e.dataTransfer.getData('text/plain');
+                const newStatus = container.closest('.column').dataset.status;
+                
+                const task = tasks.find(t => t.id === taskId);
+                if (task) {
+                    task.status = newStatus;
+                    saveTasks();
+                    renderTasks();
+                }
+            });
+        });
+
+        function getDragAfterElement(container, y) {
+            const elements = [...container.querySelectorAll('.task:not(.dragging)')];
+            
+            return elements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // Add task forms
+        document.querySelectorAll('.column').forEach(column => {
+            const addBtn = column.querySelector('.add-task');
+            const form = column.querySelector('.add-form');
+            const input = form.querySelector('input');
+            const saveBtn = form.querySelector('.btn-save');
+            const cancelBtn = form.querySelector('.btn-cancel');
+
+            addBtn.addEventListener('click', () => {
+                addBtn.style.display = 'none';
+                form.classList.add('active');
+                input.focus();
+            });
+
+            cancelBtn.addEventListener('click', () => {
+                form.classList.remove('active');
+                addBtn.style.display = 'block';
+                input.value = '';
+            });
+
+            saveBtn.addEventListener('click', () => {
+                const title = input.value.trim();
+                if (title) {
+                    tasks.push({
+                        id: Date.now().toString(),
+                        title,
+                        status: column.dataset.status,
+                        created: new Date().toISOString()
+                    });
+                    saveTasks();
+                    renderTasks();
+                    input.value = '';
+                    form.classList.remove('active');
+                    addBtn.style.display = 'block';
+                }
+            });
+
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') saveBtn.click();
+                if (e.key === 'Escape') cancelBtn.click();
+            });
+        });
+
+        // Initial render
+        renderTasks();
+    </script>
+</body>
+</html>
